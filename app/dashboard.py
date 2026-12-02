@@ -3,7 +3,7 @@
 Run:
     uv run streamlit run app/dashboard.py
 
-Needs OPENROUTER_API_KEY in .env and data/processed/research/label_scorecards.json (research/multilabel.py bundle).
+Needs OPENROUTER_API_KEY in .env and data/derived/label_scorecards.json (scripts/run_labels.py bundle).
 """
 
 import math
@@ -40,7 +40,7 @@ def _cards(mtime: float) -> dict:
 
 
 def cards() -> dict:
-    """The six label scorecards (research/multilabel.py bundle); reloaded when the file is rewritten."""
+    """The six label scorecards (scripts/run_labels.py bundle); reloaded when the file is rewritten."""
     return _cards(labelcards.BUNDLE.stat().st_mtime)
 
 
@@ -203,7 +203,7 @@ with tab1:
     if labelcards.BUNDLE.exists():
         evaluate_tab()
     else:
-        st.info("Build the scorecards first: uv run python research/multilabel.py bundle")
+        st.info("Build the scorecards first: uv run python scripts/run_labels.py bundle")
 with tab2:
     scorecard_tab()
 with tab3:

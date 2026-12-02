@@ -1,9 +1,10 @@
 # LinkedIn Analysis
 
-A dataset of public LinkedIn posts, set up for studying which posts take off and why.
+Public LinkedIn posts, Jev's answers to 188 yes/no questions about each one, and what those answers say about
+reactions, comments and reposts. A dashboard scores a new draft on six labels.
 
 > **Internal Vela research data. Do not share it outside Vela and do not publish it.**
-> The parquet files are listed in `.gitignore`, so they stay out of this repo. Download them with the command below.
+> Everything in `data/` is listed in `.gitignore`, so it stays out of this repo.
 
 ## At a glance
 
@@ -23,78 +24,70 @@ A dataset of public LinkedIn posts, set up for studying which posts take off and
 **Collection:** Apify (HarvestAPI actors), public posts only, no LinkedIn login.
 **Follower bands:** posts are split into two files by the author's follower count, so each post is compared with posts from accounts of a similar size.
 
+## Data
+
+Everything in `data/` is local only (gitignored). The first two folders are the irreplaceable ones.
+
+| Folder | What it holds |
+|---|---|
+| `data/raw/` | `posts_1k-10k.parquet`, `posts_10k-20k.parquet`: the scraped posts (columns below). Download command under Setup. |
+| `data/jev/` | `jev_answers.parquet`: Jev's P(yes) for every post and question (15,331 posts × 225 questions; 173 questions answered for every post, the other 52 for part of the posts only). `jev_questions.csv`: each question's wording, definition, yes and no examples, how many posts answered it and the share of yes. |
+| `data/derived/` | Rebuilt from the two above: `labels.parquet` and `splits.parquet` (scripts/build_labels.py, build_splits.py) and `label_scorecards.json`, the dashboard's scoring bundle. |
+| `data/llm_cache/` | Every Jev and DeepSeek reply (2.6 GB), so asking the same question about the same post again costs nothing. |
+
+**Labels.** Posts by authors with 5 or more posts (15,331 posts, 832 authors), each compared with the same author's
+usual post: reactions, comments and reposts vs usual, comments per reaction, reposts per reaction, and hit (at least
+2× usual reactions). Authors are split into 667 train authors (5 cross-validation folds) and 165 held-out authors.
+
+**Results.** [REPORT.md](REPORT.md) has the findings; `results/` holds the statistics behind it (committed).
+Jev spend for the research: $4.72 of a $5.00 budget ([results/jev_spend.json](results/jev_spend.json)).
+
 ## Project layout
 
 ```
 linkedin-analysis/
-├── data/
-│   ├── raw/                 # posts_<band>.parquet from GCS (gitignored)
-│   └── processed/           # generated outputs (gitignored)
+├── README.md, REPORT.md
+├── data/                      local only (see Data)
 ├── src/linkedin_analysis/
-│   ├── paths.py             # folders, bands, GCS location
-│   ├── data.py              # load_posts / load_all
-│   ├── labels.py            # author-relative labels
-│   ├── llm.py               # DeepSeek / OpenRouter client, cache
-│   ├── discovery.py         # propose + merge properties (DeepSeek)
-│   ├── judge.py             # P(yes) per post x feature (Jev decisions API)
-│   ├── splits.py            # 80/20 author split + CV folds
-│   ├── model.py             # controls baseline, lasso, RuleFit, evaluation
-│   ├── predict.py           # score a new post from the saved model bundle
-│   └── prompts/             # all LLM prompts, as editable .md files
+│   ├── data.py, paths.py      load the raw posts; every path in one place
+│   ├── labels.py, splits.py   author-relative labels; train / held-out split by author
+│   ├── textchecks.py          the 15 yes/no checks counted from the text
+│   ├── llm.py, judge.py       LLM clients with cache and spending cap; asking Jev yes/no questions
+│   ├── discovery.py, prompts/ proposing new questions with DeepSeek
+│   ├── stats.py               within-author effects, sign-fixed ridge, pairwise accuracy, author bootstrap
+│   ├── pipeline.py            the six-label pipeline (effects, per-label search, TF-IDF, dashboard data)
+│   └── labelcards.py          scoring a new post on the six labels
 ├── scripts/
-│   ├── build_labels.py      # writes data/processed/labels.parquet
-│   ├── build_splits.py      # writes data/processed/splits.parquet
-│   ├── discover_features.py # writes data/processed/features/feature_bank.json
-│   ├── judge_features.py    # writes data/processed/judgments*/features.parquet
-│   └── train_models.py      # writes data/processed/models/
-├── app/dashboard.py         # Streamlit: evaluate a post on six labels, one scorecard per label, pipeline
-├── app/labels_view.py       # the "Scorecard" and "Pipeline" tabs
-├── research/                # auto-research: tests, scorecard, REPORT.md (see research/README.md)
-├── tests/                   # pytest tests (uv run pytest)
-└── docs/
-    ├── labels.md            # label definitions, choices, checks
-    ├── features.md          # feature discovery and judging method
-    └── models.md            # models, first results
+│   ├── build_labels.py, build_splits.py      data/raw -> data/derived/labels.parquet, splits.parquet
+│   ├── run_labels.py                          the six-label pipeline -> results/ and the dashboard bundle
+│   └── discover_features.py, judge_features.py   propose new questions, ask Jev about them
+├── results/                   statistics behind REPORT.md and the dashboard
+├── app/                       Streamlit dashboard: Evaluate a post, Scorecard, Pipeline
+└── tests/
 ```
 
-## Pipeline
+## Run
 
-| Step | Status | Command | Output |
-|---|---|---|---|
-| 1. Labels | done | `uv run python scripts/build_labels.py` | `data/processed/labels.parquet` |
-| 2. Author split (80/20, 5 folds) | done | `uv run python scripts/build_splits.py` | `data/processed/splits.parquet` |
-| 3. LLM feature discovery (DeepSeek) | done: 205 features | `uv run python scripts/discover_features.py` | `data/processed/features/feature_bank.json` |
-| 4. Feature judging (Jev) | done: every labeled post, 147 general features ($11.24) | `uv run python scripts/judge_features.py --bank data/processed/features/feature_bank_general.json --split train --max-cost 13 --out data/processed/judgments_full_train` (and `--split test --max-cost 3.5 --out data/processed/judgments_full_test`) | `data/processed/judgments_full_*/features.parquet` |
-| 5. Theme model / RuleFit | done | `uv run python scripts/train_models.py --judgments data/processed/judgments_full_train data/processed/judgments_full_test --bank data/processed/features/feature_bank_general.json --themes 15`, then `scripts/name_themes.py` | `data/processed/models/` |
-| 5b. Baselines and learning curve | done | `scripts/compare_baselines.py --train data/processed/judgments_full_train --test data/processed/judgments_full_test`; `scripts/learning_curve.py --judgments` (same two folders) | `models/baselines.json`, `models/learning_curve.json` |
-| 5c. Compact model (14 questions) | done | `scripts/compact_model.py --judgments` (same two folders) | `models/model_bundle_compact.json`, `models/question_budget.json` |
-| 6. Research and scorecard | done ($4.72 of Jev) | see [research/README.md](research/README.md); `uv run python research/scorecard.py` | [research/REPORT.md](research/REPORT.md), `data/processed/research/scorecard.json` |
-| 7. Dashboard | done | `uv run streamlit run app/dashboard.py` | http://localhost:8501 |
-
-**What content works, with the evidence, and how the dashboard scores a draft: [research/REPORT.md](research/REPORT.md).**
-The dashboard's Evaluate tab scores a draft on six labels at once (reactions, comments and reposts vs usual, comments
-and reposts per reaction, chance of a hit), each with its own scorecard of at most 20 questions searched on train authors.
-Jev answers the 49 questions any label uses (about $0.0003 per draft). Held-out accuracy per label and a TF-IDF baseline
-are on the Scorecard tab; details in [research/LABELS_REPORT.md](research/LABELS_REPORT.md).
-
-Theme-model results are in [docs/models.md](docs/models.md). The models use content
-features only. On all 165 held-out authors the theme model ranks same-author
-posts correctly 61.3% of the time [59.3, 63.4] (chance is 50%), vs 57.9% for
-media, length and time alone.
-
-**Labels:** each post is compared only with the same author's other posts, to
-remove the author's influence. The main target is `lift` = log of reactions
-relative to the author's usual. The labels also include `win` (≥2× usual) and
-`tier` (top/middle/bottom third, for contrast pairs). Definitions and
-checks are in [docs/labels.md](docs/labels.md).
-
-```python
-import pandas as pd
-from linkedin_analysis.data import load_all
-
-labels = pd.read_parquet("data/processed/labels.parquet")
-posts = load_all().merge(labels[["urn", "lift", "lift_pct", "win", "tier"]], on="urn")
+```bash
+uv run python scripts/build_labels.py      # labels from the raw posts
+uv run python scripts/build_splits.py      # train / held-out authors, 5 folds
+uv run python scripts/run_labels.py effects
+uv run python scripts/run_labels.py search all    # 15-30 minutes a label
+uv run python scripts/run_labels.py tfidf
+uv run python scripts/run_labels.py dashboard
+uv run python scripts/run_labels.py bundle
+uv run streamlit run app/dashboard.py      # http://localhost:8501
+uv run pytest
 ```
+
+None of these call Jev. The dashboard's **Evaluate a post** does: about $0.0003 per draft (49 questions), capped at
+$0.25 per session.
+
+**Adding questions.** `scripts/discover_features.py` proposes questions (DeepSeek) into
+`data/derived/new_questions/`; `scripts/judge_features.py --bank data/derived/new_questions/feature_bank.json`
+asks Jev about them into `data/derived/new_answers/` (check the cost with `--dry-run` first). To use them in the
+pipeline, add their columns to `data/jev/jev_answers.parquet` and their rows to `jev_questions.csv` (there is no
+script for that merge yet).
 
 ## Setup
 
@@ -105,12 +98,7 @@ uv sync
 ```
 
 Put your API keys in `.env` (gitignored; template in `.env.example`):
-`DEEPSEEK_API_KEY` for discovery and `OPENROUTER_API_KEY` for the Jev judge.
-All LLM responses are cached in `data/processed/llm_cache/`, so re-runs are free.
-
-Every Jev answer in one table: `uv run python scripts/combine_jev.py` writes
-`data/processed/jev/jev_answers.parquet` (one row per post, one P(yes) column per question, empty
-where not asked) and `jev_questions.csv` (each question's wording and how many posts answered it).
+`DEEPSEEK_API_KEY` for proposing questions and `OPENROUTER_API_KEY` for Jev.
 
 ```bash
 gcloud storage cp "gs://prototypes-498523-linkedin-post-model/2026-10-19/posts/*.parquet" data/raw/
@@ -118,16 +106,11 @@ gcloud storage cp "gs://prototypes-498523-linkedin-post-model/2026-10-19/posts/*
 
 Source: `gs://prototypes-498523-linkedin-post-model/2026-10-19/` (GCP project `prototypes-498523`). The same bucket holds the model outputs, results, baselines and raw Apify activity. Its own `README.md` describes them.
 
-## Quick start
-
 ```python
 from linkedin_analysis.data import load_all, load_posts
 
 posts = load_posts("1k-10k")   # one band
 everything = load_all()        # both bands, with a `band` column
-
-posts.groupby("media")["hit"].mean()              # hit rate by media type
-posts.loc[posts.viral == 1, ["name", "reactions", "body"]]
 ```
 
 **Imports on this Mac:** Python 3.13+ skips `.pth` files flagged as hidden, and
@@ -201,7 +184,7 @@ Both files have the same 29 columns. Each row is one post, and `urn` is unique.
 - **Engagement is heavy-tailed.** Most posts get only a few reactions, and the maximum is 1,274 in 1k–10k and 18,151 in 10k–20k. Work with `pct`, ranks or log scales instead of raw means.
 - **Post age varies** from 3 to 92 days. Older posts have had more time to collect reactions, although most LinkedIn engagement arrives in the first few days.
 - **Authors are clustered.** Authors have up to 30 posts each, so split train and test sets by `author` to avoid leaking author style or audience size.
-- **Account strength explains much of the signal.** In the existing model (1k–10k band, `hit`), account features alone (`followers` + `usual_past`) reach an AUC of 0.84, content features alone reach 0.78, and the two combined reach 0.87. See `results/viral_results.md` in the bucket.
+- **Account strength explains much of the signal.** That is why every label here compares a post with the same author's usual post, and only the post's content is used to predict.
 - **Time zone:** `hour_pt` and `weekday` use Pacific Time even though many authors are elsewhere.
 
 ## Related material

@@ -1,4 +1,4 @@
-"""Score a post on all six labels with the per-label scorecards (research/multilabel.py bundle).
+"""Score a post on all six labels with the per-label scorecards (scripts/run_labels.py bundle).
 
 Each label has its own set of questions (at most 20) with one weight each, plus post length:
 
@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from .paths import PROCESSED
+from .paths import DERIVED
 from .textchecks import text_checks
 
-BUNDLE = PROCESSED / "research" / "label_scorecards.json"
+BUNDLE = DERIVED / "label_scorecards.json"
 
 
 def load(path: Path = BUNDLE) -> dict:

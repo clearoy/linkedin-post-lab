@@ -20,9 +20,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from .paths import PROCESSED, ROOT
+from .paths import CACHE, ROOT
 
-CACHE_DIR = PROCESSED / "llm_cache"
+CACHE_DIR = CACHE
 
 PROVIDERS = {
     # provider: (key var, model var, base url var, default model, default base url)

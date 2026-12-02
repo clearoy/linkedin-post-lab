@@ -4,8 +4,8 @@ Usage:
     uv run python scripts/build_labels.py [--min-posts 5] [--window 12] ...
 
 Writes:
-    data/processed/labels.parquet       one row per labeled post, keyed by `urn`
-    data/processed/labels_summary.json  counts, config and sanity checks
+    data/derived/labels.parquet       one row per labeled post, keyed by `urn`
+    data/derived/labels_summary.json  counts, config and sanity checks
 """
 
 import argparse
@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from linkedin_analysis.data import load_all  # noqa: E402
 from linkedin_analysis.labels import LabelConfig, compute_labels, summarize  # noqa: E402
-from linkedin_analysis.paths import PROCESSED  # noqa: E402
+from linkedin_analysis.paths import DERIVED  # noqa: E402
 
 
 def parse_args() -> LabelConfig:
@@ -36,12 +36,12 @@ def main() -> None:
     labels = compute_labels(posts, config)
     summary = {"config": config.to_dict(), **summarize(labels, posts)}
 
-    PROCESSED.mkdir(parents=True, exist_ok=True)
-    labels.to_parquet(PROCESSED / "labels.parquet", index=False)
-    (PROCESSED / "labels_summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    DERIVED.mkdir(parents=True, exist_ok=True)
+    labels.to_parquet(DERIVED / "labels.parquet", index=False)
+    (DERIVED / "labels_summary.json").write_text(json.dumps(summary, indent=2, default=str))
 
     print(json.dumps(summary, indent=2, default=str))
-    print(f"\nWrote {len(labels):,} labels to {PROCESSED / 'labels.parquet'}")
+    print(f"\nWrote {len(labels):,} labels to {DERIVED / 'labels.parquet'}")
 
 
 if __name__ == "__main__":

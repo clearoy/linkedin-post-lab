@@ -1,16 +1,16 @@
-# Beyond reactions: what drives comments, reposts and the mix
+# What drives reactions, comments, reposts and the mix
 
 Internal research. Do not share outside Vela and do not publish.
 
-**Question.** The scorecard predicts *reactions vs the author's usual*. Do the same content
-properties also drive comments and reposts, or does each kind of engagement want a different post?
+**Question.** Which content properties drive reactions, comments and reposts, does each kind of engagement
+want a different post, and how well can a short scorecard of yes/no questions predict each one?
 
-**Data.** The same 15,331 posts by 832 authors, and the same 188 questions answered for every post
-(173 Jev questions and 15 text checks), plus post length. **No new Jev calls ($0).** Train and held-out
-authors are the same as for the scorecard (667 / 165 authors).
+**Data.** 15,331 posts by 832 LinkedIn authors (1k–20k followers, July–October 2026), each answered on 188
+questions: 173 asked of Jev (P(yes) per post) and 15 text checks, plus post length. Authors are split
+into 667 train authors (5 cross-validation folds) and 165 held-out authors, who are used once, at the end.
 
-Script: [multilabel.py](multilabel.py). Results: [results/multilabel.json](results/multilabel.json) and
-[results/multilabel_effects.csv](results/multilabel_effects.csv).
+Code: [src/linkedin_analysis/pipeline.py](src/linkedin_analysis/pipeline.py) (run with
+[scripts/run_labels.py](scripts/run_labels.py)). Results: [results/](results/).
 
 ---
 
@@ -18,12 +18,12 @@ Script: [multilabel.py](multilabel.py). Results: [results/multilabel.json](resul
 
 1. **One recipe drives reactions, comments, reposts and hits.** Naming people, crediting others,
    achievements, personal stories and longer posts lift all three counts. Short posts and a single block
-   of text lower all three. The reactions scorecard ranks comments and hits about as well as scorecards
-   built for those labels (differences within ±2 points, neither significant).
+   of text lower all three. The reactions, comments and hit scorecards share the same core: an own
+   career milestone, crediting or naming people, and a personal experience.
 2. **Reposts are partly different.** Job openings, "apply or join" invitations, application instructions
    and links to outside resources get about **1.1–1.3× more reposts** while their reactions stay flat or
-   fall. A repost scorecard reaches 61.7% on reposts vs 58.9% for the reactions scorecard (+2.8 points,
-   not significant: reposts are zero on 71% of posts, so there are few pairs to learn from).
+   fall. The reposts scorecard is built on naming people, "apply or join" invitations and job
+   requirements (reposts are zero on 71% of posts, so only 7 questions carry weight).
 3. **There is a trade-off between applause and conversation.** Asking the reader a question, pointing
    out a problem or a risk of a technology and acknowledging a trade-off raise **comments per reaction**
    by 1.13–1.21×, but they do not raise reactions (several lower them). Gratitude, events and stories do
@@ -34,6 +34,9 @@ Script: [multilabel.py](multilabel.py). Results: [results/multilabel.json](resul
 5. **The ratio labels mostly mirror reactions.** Reposts per reaction moves opposite to reactions
    (within-author correlation −0.74), so its scorecard mostly finds what *lowers reactions*. Read the mix
    labels as "what kind of response", not as "more of something".
+6. **A scorecard of at most 20 questions per label beats reading the words directly.** Held-out accuracy
+   ranges from 55.6% (comments per reaction) to 69.7% (hit). Each scorecard beats a TF-IDF model of the
+   post's words, clearly for reactions (+2.0 points) and hit (+4.4); the other gaps are within noise.
 
 ---
 
@@ -169,79 +172,75 @@ more reposts, it gets fewer reactions (0.82×). The same holds for short posts a
 
 ---
 
-## 3. A scorecard for each label (10 questions or fewer)
+## 3. A scorecard for each label (20 questions or fewer)
 
-For each label, the same method as the dashboard's 5 and 10-question scorecards: candidates = questions
-that passed for that label on train and are in at least 10% of train posts; signs from train; length always
-included (its sign from train); greedy search + swaps by out-of-fold pairwise accuracy; sign-bounded ridge;
-tested once on held-out authors. Pairwise accuracy = for two posts by the same author whose label differs
-by at least 0.1, how often the higher-scoring one is higher on that label (50% = coin flip).
+For each label, the best set of questions was searched on train authors, choosing from all 188 questions (each
+with the direction of its train effect): add the question that most raises out-of-fold pairwise accuracy, then
+swap questions while any swap helps, at 5, 10, 15 and 20 questions. Each set gets one weight per question plus
+post length (log of words, capped at 120), fitted within author with the sign fixed and an L2 (ridge) penalty
+whose strength is chosen by cross-validation; the size kept is the smallest within 0.1 point of the best
+cross-validated accuracy. Held-out authors are scored once.
 
-| Label | Own 5 | Own 10 [95% range] | Reactions 10 on this label | Own 10 minus reactions 10 | Length only |
-|---|---|---|---|---|---|
-| Reactions vs usual | 61.0% | 62.0% [60.0, 64.1] | 62.0% | — | 53.8% |
-| Comments vs usual | 58.7% | 58.4% [55.8, 61.1] | 57.2% | +1.2 [−1.2, +3.9] | 54.3% |
-| Reposts vs usual | 61.7% | 61.7% [58.0, 65.3] | 58.9% | +2.8 [−1.2, +6.6] | 56.4% |
-| Comments per reaction | 55.7% | 54.7% [52.8, 56.6] | 45.3% | **+9.4 [+6.0, +12.6]** | 50.5% |
-| Reposts per reaction | 60.2% | 60.1% [58.0, 62.2] | 40.1% | **+20.1 [+16.3, +23.9]** | 52.3% |
-| Hit | 67.5% | 68.0% [64.3, 71.5] | 70.1% | −2.0 [−5.0, +0.6] | 55.8% |
+**Pairwise accuracy** = for two posts by the same author whose label differs by at least 0.1, how often the
+higher-scoring one is higher on that label (50% = coin flip). **TF-IDF** = single words and word pairs of the
+post, ridge regression, fitted and tested the same way.
 
-- **For comments and hits, the reactions scorecard is about as good as a dedicated one.** There is no
-  need for separate scorecards for those goals.
-- **The two mix labels need their own scorecard.** The reactions scorecard is *worse than a coin flip* on
-  them (45% and 40%): what earns applause lowers the share of comments and reposts.
-- **Comments are the hardest to predict** (58%): most posts get 0–2 comments, so the label is noisy.
-- **Hit numbers look higher** because those pairs are one hit and one non-hit post, which are far apart. They are not comparable with the other rows.
-- **10 questions add little over 5.** Reactions (+1.0) and hit (+0.5) gain a little from the extra five;
-  comments, reposts and the two mix labels gain nothing.
-
-**Every scorecard fitted on every label** (held-out pairwise accuracy, %; the diagonal is the label's own):
-
-| Scorecard fitted on ↓ / tested on → | React | Comm | Repost | Comm/react | Repost/react | Hit |
+| Label | Questions | CV accuracy | Held-out [95% range] | TF-IDF CV | TF-IDF held-out | Scorecard − TF-IDF (held-out) |
 |---|---|---|---|---|---|---|
-| Reactions | **62.0** | 57.2 | 58.9 | 45.3 | 40.1 | 70.1 |
-| Comments | 59.3 | **58.4** | 59.0 | 47.9 | 42.9 | 66.5 |
-| Reposts | 55.6 | 55.2 | **61.7** | 48.5 | 47.6 | 58.5 |
-| Comments per reaction | 43.6 | 49.0 | 44.9 | **54.7** | 55.4 | 37.9 |
-| Reposts per reaction | 39.7 | 43.4 | 47.0 | 54.8 | **60.1** | 33.3 |
-| Hit | 61.7 | 57.9 | 58.7 | 45.6 | 40.0 | **68.0** |
+| Reactions vs usual | 13 | 61.0% | 60.9% [58.6, 63.2] | 58.4% | 58.9% | **+2.0 [+0.3, +3.8]** |
+| Comments vs usual | 14 | 60.1% | 60.3% [57.6, 62.9] | 56.9% | 59.3% | +1.1 [−1.6, +3.6] |
+| Reposts vs usual | 7 | 62.5% | 63.4% [59.6, 67.0] | 57.4% | 60.7% | +2.7 [−1.2, +6.8] |
+| Comments per reaction | 15 | 57.8% | 55.6% [53.8, 57.4] | 54.8% | 54.4% | +1.2 [−1.1, +3.5] |
+| Reposts per reaction | 12 | 60.2% | 60.1% [58.2, 62.1] | 57.1% | 58.8% | +1.4 [−0.9, +3.5] |
+| Hit | 18 | 69.2% | 69.7% [66.2, 73.2] | 64.3% | 65.3% | **+4.4 [+1.1, +7.5]** |
 
-Reactions, comments and hit are one family: any of
-those scorecards does about as well on the others. Reposts sits a little apart, and the two mix labels
-are on the other side.
+- **Questions** counts those with a non-zero weight (the search may keep a question that ends at 0).
+- **Comments per reaction is the hardest** (55.6%): it is the ratio of two noisy counts.
+- **Hit looks easiest** because its pairs are one hit and one non-hit post, which are far apart; it is not
+  comparable with the other rows.
+- **The six scorecards use 57 different questions** (49 Jev questions and 8 text checks). Only the own career
+  milestone is in five of them; 43 questions are used by one label only.
 
-### The 10 questions each scorecard chose
+### The questions each scorecard uses
 
-Weights are per answer (P(yes) 0 → 1), on that label's own log scale (0/1 for hit).
-Questions with a weight of exactly 0 added nothing once the others were in and are left out.
+Weights are per answer (P(yes) 0 → 1), on that label's own log scale (for hit, the change in the chance of a
+hit: +0.10 = 10 percentage points). Length is per doubling of words, up to 120.
 
-**Reactions vs usual:** names or tags at least two people +0.28 · story about one person +0.23 · a
-personal experience +0.21 · announces an achievement +0.20 · excited about what's next +0.16 · mentions a
-job title +0.10 · under 80 words −0.11 · a limitation or risk of a technology −0.12 · step-by-step
-framework −0.17 · points out a problem or gap −0.21 · length +0.11 per doubling.
-(Close to the dashboard's 10; it differs slightly because this pool is the 188 questions every post has.)
+**Reactions vs usual (13):** own career milestone +0.69 · credits others for the author's own achievement
++0.48 · names three or more people +0.33 · life outside work +0.32 · an event that has finished +0.18 ·
+excited about what's next +0.17 · mentions a job title +0.10 · an animal +0.09 · funding or investment
++0.08 · first line has a number +0.05 · promotes an event −0.03 · has a link −0.10 · points out a problem
+or gap −0.24 · length +0.16.
 
-**Comments vs usual:** a personal experience +0.21 · discusses hiring or the job market +0.16 · the
-author expresses emotion +0.15 · starts with a lowercase letter +0.10 · a first-person opinion +0.07 · list
-formatting +0.05 · one block of text −0.07 · under 80 words −0.12 · length +0.06 (and two at +0.01).
+**Comments vs usual (14):** own career milestone +0.81 · thanks a person or group +0.18 · a personal
+experience +0.12 · starts with a lowercase letter +0.12 · a company raised funding +0.11 · the author's
+emotion +0.08 · ends asking the reader's experience +0.08 · over 250 words +0.08 · compares named companies
+or products +0.08 · a first-person opinion +0.07 · emoji as list markers +0.07 · a hashtag +0.03 · quotes a
+named source +0.02 · a bulleted list +0.01 · length +0.11.
 
-**Reposts vs usual:** invites the reader to apply or join +0.19 · names or tags at least two people +0.16
-· small weights on gratitude, a first-person role, defining terms and AI (+0.02 to +0.04) · length +0.06.
-Only 6 questions kept a weight: reposts are rare, so there is little left to learn after the first two.
+**Reposts vs usual (7):** names three or more people +0.25 · invites the reader to apply or join +0.18 ·
+lists job requirements +0.11 · compares named companies or products +0.04 · a company raised funding +0.04
+· cutting costs +0.03 · something happening today (about 0) · length +0.06.
 
-**Comments per reaction:** a limitation or risk of a technology +0.18 · a problem affecting a group +0.14
-· asks readers to respond +0.14 · describes a hands-on project +0.13 · a question mark +0.06 · AI +0.03 ·
-own project −0.06 · opens in a specific moment −0.13 · hashtags −0.14 · working with a named person or
-company −0.24 · length −0.03.
+**Comments per reaction (15):** asks readers to reply with a keyword +0.32 · a limitation or risk of a
+technology +0.19 · a difficulty affecting a group +0.14 · own career milestone +0.13 · starts with a
+lowercase letter +0.08 · a question mark +0.08 · ends asking the reader's experience +0.07 · first line is
+a question +0.05 · mentions AI +0.03 · an animal −0.02 · life outside work −0.05 · names three or more
+people −0.11 · opens in a specific moment −0.12 · a hashtag −0.13 · working with a named person or company
+−0.23 · length −0.03.
 
-**Reposts per reaction:** points out a problem or gap +0.24 · points to an outside resource +0.23 · a
-specific professional role −0.05 · first line has a number −0.05 · a personal experience −0.43 ·
-length −0.10. Mostly "not personal", which is mostly "fewer reactions".
+**Reposts per reaction (12):** includes a link +0.19 · how a team uses a product +0.17 · a limitation or
+risk of a technology +0.14 · a step-by-step framework +0.11 · AI governance or policy +0.07 · under 80 words
++0.06 · bullet or numbered lines +0.03 · uses "I" −0.01 · first line has a number −0.04 · names a company
+−0.13 · a personal experience −0.38 · own career milestone −0.64 · length −0.06. Mostly "not personal",
+which is mostly "fewer reactions".
 
-**Hit:** gratitude or well-wishes +0.12 · names or tags at least two people +0.10 · story about one person
-+0.10 · hiring or job market +0.07 · a personal experience +0.07 · opens with a named person, company or
-product +0.06 · first-person role +0.06 · emoji in the body +0.02 · has a link −0.05 · professional
-advice −0.09 · length +0.04 per doubling (change in the chance of a hit: +0.12 = 12 percentage points).
+**Hit (18):** own career milestone +0.24 · names three or more people +0.14 · credits others +0.09 · thanks
+a person or group +0.08 · story about one person +0.08 · an animal +0.06 · a personal experience +0.06 ·
+opens with a named company, product or person +0.06 · funding +0.05 · a word in capitals +0.03 · a public
+shout-out +0.02 · a named company with a quantified result +0.01 · bullet lines (about 0) · one block of
+text −0.02 · an analogy −0.03 · explains how a technology works −0.07 · professional advice −0.07 ·
+summarises an outside source −0.08 · length +0.03.
 
 ---
 
@@ -249,7 +248,7 @@ advice −0.09 · length +0.04 per doubling (change in the chance of a hit: +0.1
 
 | Goal | Write | Avoid | Use |
 |---|---|---|---|
-| More reactions, comments and hits | People by name, credit, achievements, a story or experience of your own; 120+ words with line breaks | Under 80 words, one block of text, generic advice, links | The current scorecard |
+| More reactions, comments and hits | People by name, credit, achievements, a story or experience of your own; 120+ words with line breaks | Under 80 words, one block of text, generic advice, links | The reactions, comments and hit scorecards |
 | A conversation (more comments per reaction) | A problem or risk, a trade-off, a direct question about the reader's experience | Pure thanks, event recaps, hashtags | The comments-per-reaction scorecard; expect fewer reactions |
 | Reach through reposts | A clear opportunity or resource: who it's for, how to apply, a link | Expecting reactions from it | The reposts scorecard |
 
@@ -257,37 +256,27 @@ advice −0.09 · length +0.04 per doubling (change in the chance of a hit: +0.1
 
 ## 5. Caveats
 
-- **Association, not causation.** As in the main report: a job post gets reposts because it is a job, not
+- **Association, not causation.** A job post gets reposts because it is a job, not
   necessarily because of how it is written.
 - **Comments and reposts are sparse.** With 48% and 71% zeros, many same-author pairs are ties, the
-  held-out ranges are wide, and the reposts result (+2.8 points over the reactions scorecard) is not
-  significant.
+  held-out ranges are wide.
 - **The ratio labels are dominated by reactions.** Reposts per reaction correlates −0.74 with reactions
   within author. Effects on a ratio say what changes the *mix*; check the count columns before reading
   them as "more comments" or "more reposts".
 - **One snapshot.** Counts were scraped once, 3 to 92 days after posting. Comments and reposts may arrive
   on a different schedule from reactions.
-- **Searched scorecards.** The 5 and 10-question sets were chosen on train authors from many combinations,
-  so their train accuracy is optimistic; the held-out numbers are not.
+- **Searched scorecards.** Each set was chosen on train authors from many combinations, and the direction of
+  every question came from all train authors, so cross-validated accuracy is a little optimistic; the
+  held-out numbers are not.
 
 ## Reproduce
 
-```bash
-uv run python research/multilabel.py effects
-for l in reactions comments reposts comment_share repost_share hit; do
-  uv run python research/multilabel.py fit $l; done
-uv run python research/multilabel.py combine
-```
-
-Needs `data/processed/jev/jev_questions.csv` (`scripts/combine_jev.py`). No Jev calls.
-
-The dashboard's Scorecard tab uses a later search that lets every label choose its best set of at most 20 questions from
-all 188 (not only the questions that passed for that label and appear in 10% of posts), plus a TF-IDF baseline per label:
+No Jev calls. Needs `data/raw/`, `data/jev/` and `data/derived/{labels,splits}.parquet` (see README).
 
 ```bash
-for l in reactions comments reposts comment_share repost_share hit; do
-  uv run python research/multilabel.py fitall $l; done
-uv run python research/multilabel.py tfidf
-uv run python research/multilabel.py dashboard   # writes research/results/dashboard_labels.json
-uv run python research/multilabel.py bundle      # writes data/processed/research/label_scorecards.json (Evaluate tab)
+uv run python scripts/run_labels.py effects        # section 2                     -> results/effects.csv
+uv run python scripts/run_labels.py search all     # section 3 (15-30 min a label)  -> results/search_<label>.json
+uv run python scripts/run_labels.py tfidf          # TF-IDF baseline               -> results/tfidf.json
+uv run python scripts/run_labels.py dashboard      # section 3 table, correlations -> results/dashboard.json
+uv run python scripts/run_labels.py bundle         # Evaluate tab                  -> data/derived/label_scorecards.json
 ```

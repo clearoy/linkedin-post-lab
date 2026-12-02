@@ -3,9 +3,9 @@
 Usage:
     uv run python scripts/build_splits.py [--test-share 0.2] [--n-folds 5] [--seed 0]
 
-Needs data/processed/labels.parquet. Writes:
-    data/processed/splits.parquet       one row per author: split, fold, stratum
-    data/processed/splits_summary.json  authors, posts, mean lift, win rate per split and fold
+Needs data/derived/labels.parquet. Writes:
+    data/derived/splits.parquet       one row per author: split, fold, stratum
+    data/derived/splits_summary.json  authors, posts, mean lift, win rate per split and fold
 """
 
 import argparse
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # see READ
 
 import pandas as pd  # noqa: E402
 
-from linkedin_analysis.paths import PROCESSED  # noqa: E402
+from linkedin_analysis.paths import DERIVED  # noqa: E402
 from linkedin_analysis.splits import make_splits, summarize_splits  # noqa: E402
 
 
@@ -28,12 +28,12 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 
-    labels = pd.read_parquet(PROCESSED / "labels.parquet")
+    labels = pd.read_parquet(DERIVED / "labels.parquet")
     splits = make_splits(labels, args.test_share, args.n_folds, args.seed)
     summary = {"config": vars(args), **summarize_splits(splits, labels)}
 
-    splits.to_parquet(PROCESSED / "splits.parquet", index=False)
-    (PROCESSED / "splits_summary.json").write_text(json.dumps(summary, indent=2))
+    splits.to_parquet(DERIVED / "splits.parquet", index=False)
+    (DERIVED / "splits_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 
 

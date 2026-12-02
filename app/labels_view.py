@@ -1,19 +1,18 @@
 """Dashboard tabs: Pipeline (the dataset, labels and every question) and Scorecard (one scorecard per label vs TF-IDF).
 
-Reads research/results/dashboard_labels.json (research/multilabel.py dashboard) and
-data/processed/jev/jev_questions.csv (scripts/combine_jev.py).
+Reads results/dashboard.json (scripts/run_labels.py dashboard) and data/jev/jev_questions.csv.
 """
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "research" / "results" / "dashboard_labels.json"
-QUESTIONS = ROOT / "data" / "processed" / "jev" / "jev_questions.csv"
+from linkedin_analysis.paths import JEV_QUESTIONS as QUESTIONS
+from linkedin_analysis.paths import RESULTS
+
+DATA = RESULTS / "dashboard.json"
 
 TEXT_CHECKS = {  # counted from the text with simple rules, no Jev (src/linkedin_analysis/textchecks.py)
     "text.under_80_words": "Is the post under 80 words?",
@@ -82,7 +81,7 @@ def question_wording() -> dict[str, str]:
 def pipeline_tab() -> None:
     d, q = load()
     if d is None:
-        st.info("Build the data first: uv run python research/multilabel.py dashboard")
+        st.info("Build the data first: uv run python scripts/run_labels.py dashboard")
         return
     raw, lab, qs = d["raw"], d["labeled"], d["questions"]
 
@@ -124,7 +123,7 @@ def pipeline_tab() -> None:
         f"checks counted from the text. Every post has every answer: **{lab['posts']:,} posts × {qs['used']} questions = "
         f"{answers:,} answers**.")
     if q is None:
-        st.info("The question list needs data/processed/jev/jev_questions.csv: uv run python scripts/combine_jev.py")
+        st.info("The question list needs data/jev/jev_questions.csv.")
         return
     t = question_table(d, q)
     t = t[t["used in scorecards"]].drop(columns=["used in scorecards", "posts answered"])
@@ -143,7 +142,7 @@ def effect_text(w: float, binary: bool) -> str:
 def scorecard_tab() -> None:
     d, q = load()
     if d is None:
-        st.info("Build the data first: uv run python research/multilabel.py dashboard")
+        st.info("Build the data first: uv run python scripts/run_labels.py dashboard")
         return
     labels, words = d["labels"], wording(q)
     st.subheader("One scorecard per label")

@@ -60,6 +60,56 @@
   "text.short_paragraphs": 0.3843,
   "text.single_block": 0.1362
  },
+ "label_corr_within_author": {
+  "reactions": {
+   "reactions": 1.0,
+   "comments": 0.539,
+   "reposts": 0.375,
+   "comment_share": -0.39,
+   "repost_share": -0.745,
+   "hit": 0.611
+  },
+  "comments": {
+   "reactions": 0.539,
+   "comments": 1.0,
+   "reposts": 0.253,
+   "comment_share": 0.432,
+   "repost_share": -0.391,
+   "hit": 0.39
+  },
+  "reposts": {
+   "reactions": 0.375,
+   "comments": 0.253,
+   "reposts": 1.0,
+   "comment_share": -0.13,
+   "repost_share": 0.154,
+   "hit": 0.331
+  },
+  "comment_share": {
+   "reactions": -0.39,
+   "comments": 0.432,
+   "reposts": -0.13,
+   "comment_share": 1.0,
+   "repost_share": 0.347,
+   "hit": -0.217
+  },
+  "repost_share": {
+   "reactions": -0.745,
+   "comments": -0.391,
+   "reposts": 0.154,
+   "comment_share": 0.347,
+   "repost_share": 1.0,
+   "hit": -0.447
+  },
+  "hit": {
+   "reactions": 0.611,
+   "comments": 0.39,
+   "reposts": 0.331,
+   "comment_share": -0.217,
+   "repost_share": -0.447,
+   "hit": 1.0
+  }
+ },
  "labels": {
   "reactions": {
    "name": "Reactions vs usual",

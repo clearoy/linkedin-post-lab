@@ -9,10 +9,10 @@ Spending is capped by --max-cost (default $5): the run refuses to start if the
 estimate is over it, and stops sending requests once reported spend reaches it.
 Results finished before the stop are saved.
 
-Needs OPENROUTER_API_KEY in .env, data/processed/labels.parquet, and a
+Needs OPENROUTER_API_KEY in .env, data/derived/labels.parquet, and a
 feature bank from scripts/discover_features.py.
 
-Writes to --out (default data/processed/judgments/):
+Writes to --out (default data/derived/new_answers/):
     judgments.parquet  long: urn, feature_id, p_yes, status
     features.parquet   wide: one row per urn, one P(yes) column per feature
     run_meta.json      config, counts, timing, token usage and cost
@@ -32,12 +32,12 @@ import pandas as pd  # noqa: E402
 from linkedin_analysis import judge  # noqa: E402
 from linkedin_analysis.data import load_all  # noqa: E402
 from linkedin_analysis.llm import DecisionsClient, LLMSettings  # noqa: E402
-from linkedin_analysis.paths import PROCESSED  # noqa: E402
+from linkedin_analysis.paths import DERIVED  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bank", type=Path, default=PROCESSED / "features" / "feature_bank.json")
+    p.add_argument("--bank", type=Path, default=DERIVED / "new_questions" / "feature_bank.json")
     p.add_argument("--split", default="all", choices=["all", "train", "test"], help="which authors to score")
     p.add_argument("--n-authors", type=int, default=None, help="random sample of whole authors (default: all)")
     p.add_argument("--n-posts", type=int, default=None, help="random sample of posts, for smoke tests")
@@ -47,7 +47,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--workers", type=int, default=32, help="parallel requests")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--model", default=None, help="override JEV_MODEL")
-    p.add_argument("--out", type=Path, default=PROCESSED / "judgments")
+    p.add_argument("--out", type=Path, default=DERIVED / "new_answers")
     p.add_argument("--dry-run", action="store_true", help="print the first request body and the call count, then exit")
     return p.parse_args()
 
@@ -55,9 +55,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     features = json.loads(args.bank.read_text())["features"][: args.max_features]
-    labels = pd.read_parquet(PROCESSED / "labels.parquet")[["urn", "author"]]
+    labels = pd.read_parquet(DERIVED / "labels.parquet")[["urn", "author"]]
     if args.split != "all":
-        splits = pd.read_parquet(PROCESSED / "splits.parquet")
+        splits = pd.read_parquet(DERIVED / "splits.parquet")
         labels = labels[labels["author"].isin(splits.loc[splits["split"] == args.split, "author"])]
     authors = sorted(labels["author"].unique())
     if args.n_authors is not None:

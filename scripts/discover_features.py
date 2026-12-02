@@ -3,12 +3,12 @@
 Usage:
     uv run python scripts/discover_features.py                 # full run
     uv run python scripts/discover_features.py --dry-run       # print prompts, no API calls
-    uv run python scripts/discover_features.py --n-pairs 10 --out data/processed/features_smoke
+    uv run python scripts/discover_features.py --n-pairs 10 --out data/derived/new_questions_smoke
 
-Needs data/processed/labels.parquet (scripts/build_labels.py) and
+Needs data/derived/labels.parquet (scripts/build_labels.py) and
 DEEPSEEK_API_KEY in .env.
 
-Writes to --out (default data/processed/features/):
+Writes to --out (default data/derived/new_questions/):
     pairs.jsonl          sampled pairs, including the hidden tiers (never sent to the LLM)
     raw_proposals.jsonl  every property proposed, with batch and lint notes
     feature_bank.json    merged features with support counts and provenance
@@ -27,7 +27,7 @@ import pandas as pd  # noqa: E402
 from linkedin_analysis import discovery  # noqa: E402
 from linkedin_analysis.data import load_all  # noqa: E402
 from linkedin_analysis.llm import LLMClient, LLMSettings  # noqa: E402
-from linkedin_analysis.paths import PROCESSED  # noqa: E402
+from linkedin_analysis.paths import DERIVED  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -42,7 +42,7 @@ def parse_args() -> argparse.Namespace:
                    help="sample pairs only from train authors (default) so test authors stay unseen")
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--model", default=None, help="override DEEPSEEK_MODEL")
-    p.add_argument("--out", type=Path, default=PROCESSED / "features")
+    p.add_argument("--out", type=Path, default=DERIVED / "new_questions")
     p.add_argument("--dry-run", action="store_true", help="print the first prompt and exit")
     return p.parse_args()
 
@@ -53,10 +53,10 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
 
 def main() -> None:
     args = parse_args()
-    labels = pd.read_parquet(PROCESSED / "labels.parquet")[["urn", "tier"]]
+    labels = pd.read_parquet(DERIVED / "labels.parquet")[["urn", "tier"]]
     labeled = load_all().merge(labels, on="urn")
     if args.split == "train":
-        splits = pd.read_parquet(PROCESSED / "splits.parquet")
+        splits = pd.read_parquet(DERIVED / "splits.parquet")
         labeled = labeled[labeled["author"].isin(splits.loc[splits["split"] == "train", "author"])]
     pairs = discovery.sample_pairs(labeled, args.n_pairs, seed=args.seed)
     batches = discovery.batched(pairs, args.pairs_per_batch)

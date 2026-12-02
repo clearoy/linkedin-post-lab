@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import theme
+
 from linkedin_analysis.paths import JEV_QUESTIONS as QUESTIONS
 from linkedin_analysis.paths import RESULTS
 
@@ -71,6 +73,29 @@ def wording(q: pd.DataFrame | None) -> dict[str, str]:
     return out
 
 
+TEXT_SHORT = {
+    "text.under_80_words": "Under 80 words", "text.over_250_words": "Over 250 words", "text.has_link": "Has a link",
+    "text.has_hashtag": "Has a hashtag", "text.three_plus_hashtags": "Three or more hashtags",
+    "text.has_emoji": "Has an emoji", "text.three_plus_emoji": "Three or more emoji",
+    "text.has_bullet_or_numbered_list": "Bullet or numbered lines", "text.first_line_under_60_chars": "Short first line",
+    "text.first_line_is_question": "Opens with a question", "text.first_line_has_number": "First line has a number",
+    "text.ends_with_question": "Ends with a question", "text.has_exclamation": "Has an exclamation mark",
+    "text.short_paragraphs": "Short paragraphs", "text.single_block": "One block of text",
+}
+
+
+@st.cache_data
+def _short(mtime: float) -> dict[str, str]:
+    names = pd.read_csv(QUESTIONS).set_index("id")["name"].to_dict() if QUESTIONS.exists() else {}
+    out = {i: n.replace("_", " ").strip().capitalize() for i, n in names.items()}
+    return out | TEXT_SHORT | {"length": "Post length"}
+
+
+def short_names() -> dict[str, str]:
+    """Question id -> a short readable name (from the question's id), for compact lists."""
+    return _short(QUESTIONS.stat().st_mtime if QUESTIONS.exists() else 0.0)
+
+
 def question_wording() -> dict[str, str]:
     """Question id -> the exact question (Jev) or rule (text check)."""
     return wording(load()[1])
@@ -84,59 +109,61 @@ def pipeline_tab() -> None:
         st.info("Build the data first: uv run python scripts/run_labels.py dashboard")
         return
     raw, lab, qs = d["raw"], d["labeled"], d["questions"]
-
-    st.subheader("Raw dataset")
-    bands = ", ".join(f"{b}: {n:,}" for b, n in sorted(raw["bands"].items()))
-    st.markdown(
-        f"**{raw['posts']:,} posts** by **{raw['authors']:,} authors**, posted {raw['first']} to {raw['last']} "
-        f"(public LinkedIn posts, authors with 1k–20k followers; by follower band, {bands}). "
-        f"Authors with 5 or more posts are kept: **{lab['posts']:,} posts by {lab['authors']:,} authors**. "
-        f"Split by author: **{lab['train_authors']} train authors** ({lab['train_posts']:,} posts) and "
-        f"**{lab['test_authors']} held-out authors** ({lab['test_posts']:,} posts), never used to fit or choose anything.")
-    c = raw["counts"]
-    st.markdown("**Raw labels** (the only engagement counts in the data, one snapshot per post)")
-    st.dataframe(pd.DataFrame([{"raw label": k, "median": v["median"], "mean": v["mean"], "zero on": v["zero"], "max": v["max"]}
-                               for k, v in c.items()]),
-                 hide_index=True, use_container_width=True, column_config={
-                     "median": st.column_config.NumberColumn(format="%.0f"),
-                     "mean": st.column_config.NumberColumn(format="%.1f"),
-                     "zero on": st.column_config.NumberColumn("zero on (share of posts)", format="percent"),
-                     "max": st.column_config.NumberColumn(format="%d")})
-    st.caption("Reactions are the total of all six reaction types (like, celebrate, support, love, insightful, funny); "
-               "the data has no split by type, no impressions and no comment text.")
-
-    st.markdown("**Labels built from them** (each compares a post with the same author's posts)")
-    rows = []
-    for k, v in d["labels"].items():
-        s = v["stats"]
-        typical = (f"{s['rate']:.0%} of posts" if v["binary"]
-                   else f"median {np.exp(s['median']):.2f}×, middle 80% {np.exp(s['p10']):.2f}× – {np.exp(s['p90']):.2f}×")
-        rows.append({"label": v["name"], "definition": v["definition"], "typical value": typical})
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-    st.caption("For the count labels, 1.00× is the author's usual post. For the two 'per reaction' labels the typical value "
-               "is the ratio itself: a median of 0.25× is about 1 comment per 4 reactions (with the +1 and +2 smoothing).")
-
-    st.subheader("Questions")
     answers = lab["posts"] * qs["used"]
-    st.markdown(
-        f"**{qs['used']} questions**: {qs['jev_all_posts']} answered by Jev (P(yes) from 0 to 1) and {qs['text_checks']} text "
-        f"checks counted from the text. Every post has every answer: **{lab['posts']:,} posts × {qs['used']} questions = "
-        f"{answers:,} answers**.")
-    if q is None:
-        st.info("The question list needs data/jev/jev_questions.csv.")
-        return
-    t = question_table(d, q)
-    t = t[t["used in scorecards"]].drop(columns=["used in scorecards", "posts answered"])
-    with st.expander(f"All {len(t)} questions"):
-        st.dataframe(t, hide_index=True, use_container_width=True, height=520,
-                     column_config={"share yes": st.column_config.NumberColumn("share yes (P ≥ 0.5)", format="percent")})
-        st.caption("Share yes: share of posts where Jev's P(yes) is at least 0.5 (for text checks, where the rule is true).")
+    theme.show(theme.stats([
+        (f"{raw['posts']:,}", f"posts scraped, {raw['first']} to {raw['last']}"),
+        (f"{raw['authors']:,}", "authors, 1k–20k followers"),
+        (f"{lab['posts']:,}", f"posts used ({lab['authors']} authors with 5+ posts)"),
+        (f"{lab['train_authors']} / {lab['test_authors']}", "train / held-out authors"),
+        (f"{qs['used']}", f"questions ({qs['jev_all_posts']} Jev + {qs['text_checks']} text checks)"),
+        (f"{answers:,}", "answers, every post × every question"),
+    ]))
+
+    with st.container(border=True, key="card_lv1"):
+        theme.show(theme.section("Raw labels", right="one snapshot per post"), theme.rows([
+            {"q": k.capitalize(), "sub": f"median {v['median']:,.0f} · mean {v['mean']:,.1f} · max {v['max']:,}",
+             "v": f"{v['zero']:.0%} zero", "fill": v["zero"], "color": theme.MUTED} for k, v in raw["counts"].items()]),
+            theme.note("Bar: share of posts with none. Reactions are the total of all six reaction types (like, "
+                       "celebrate, support, love, insightful, funny); the data has no split by type, no impressions "
+                       "and no comment text."))
+
+    with st.container(border=True, key="card_lv2"):
+        items = []
+        for v in d["labels"].values():
+            st_ = v["stats"]
+            typical = (f"{st_['rate']:.0%} of posts" if v["binary"] else f"median {np.exp(st_['median']):.2f}×")
+            items.append({"q": v["name"], "sub": v["definition"], "v": typical, "fill": None})
+        theme.show(theme.section("Labels built from them", right="each vs the same author's posts"),
+                   theme.rows(items),
+                   theme.note("For the count labels, 1.00× is the author's usual post. For the two 'per reaction' "
+                              "labels the value is the ratio itself: a median of 0.25× is about 1 comment per 4 "
+                              "reactions (with the +1 and +2 smoothing)."))
+
+    with st.container(border=True, key="card_lv3"):
+        theme.show(theme.section("Questions", qs["used"]),
+                   theme.note(f"{qs['jev_all_posts']} questions answered by Jev for every post (P(yes) from 0 to 1) and "
+                              f"{qs['text_checks']} text checks counted from the text."))
+        if q is None:
+            st.info("The question list needs data/jev/jev_questions.csv.")
+            return
+        t = question_table(d, q)
+        t = t[t["used in scorecards"]][["question", "type", "share yes", "definition", "yes example", "no example",
+                                        "source", "id"]]
+        if st.toggle(f"Show all {len(t)} questions", key="show_questions"):
+            st.dataframe(t, hide_index=True, use_container_width=True, height=520,
+                         column_config={"share yes": st.column_config.NumberColumn("share yes (P ≥ 0.5)", format="percent")})
+            st.caption("Share yes: share of posts where Jev's P(yes) is at least 0.5 (for text checks, where the rule "
+                       "is true).")
 
 
 # ------------------------------------------------------------------ Scorecard
 
 def effect_text(w: float, binary: bool) -> str:
-    return f"{100 * w:+.1f} points" if binary else f"{np.exp(w):.2f}×"
+    return f"{100 * w:+.1f} pts" if binary else f"{np.exp(w):.2f}×"
+
+
+def pts(x: float) -> str:
+    return f"{100 * x:.1f}%"
 
 
 def scorecard_tab() -> None:
@@ -145,49 +172,62 @@ def scorecard_tab() -> None:
         st.info("Build the data first: uv run python scripts/run_labels.py dashboard")
         return
     labels, words = d["labels"], wording(q)
-    st.subheader("One scorecard per label")
-    st.markdown(
-        f"For each label, the best set of at most 20 questions was searched on {d['labeled']['train_authors']} train authors, "
-        f"choosing from all {d['questions']['used']} questions: add the question that raises cross-validated accuracy most, "
-        "then swap questions while it improves; the number of questions is also chosen by cross-validation. Each set gets one "
-        "weight per question plus post length, fitted within author with the direction fixed by the train data. Held-out accuracy is measured once, on {d['labeled']['test_authors']} "
-        "authors never used to fit or choose anything. The TF-IDF baseline reads the post's words directly (single words and "
-        "word pairs, ridge regression), fitted and tested the same way.")
-    rows = []
-    for k, v in labels.items():
-        b, tf = v["sizes"][v["best_size"]], v["tfidf"]
-        rows.append({"label": v["name"], "questions": b["questions"], "CV accuracy": 100 * b["cv"],
-                     "held-out accuracy": 100 * b["test"], "95% range": f"{100 * b['test_ci95'][0]:.1f} – {100 * b['test_ci95'][1]:.1f}",
-                     "TF-IDF CV": 100 * tf["cv"], "TF-IDF held-out": 100 * tf["test"],
-                     "scorecard − TF-IDF": f"{100 * b['vs_tfidf']['mean']:+.1f} ({100 * b['vs_tfidf']['ci95'][0]:+.1f} to "
-                                           f"{100 * b['vs_tfidf']['ci95'][1]:+.1f})"})
-    pct = st.column_config.NumberColumn(format="%.1f%%")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True, column_config={
-        "CV accuracy": pct, "held-out accuracy": pct, "TF-IDF CV": pct, "TF-IDF held-out": pct,
-        "95% range": "held-out 95% range",
-        "questions": st.column_config.NumberColumn("questions", help="questions with a non-zero weight, plus post length")})
-    st.caption("Accuracy: for two posts by the same author whose label differs, how often the higher-scoring one is higher on "
-               "that label (50% = coin flip). CV: 5-fold cross-validation over train authors. Scorecard − TF-IDF: paired "
-               "difference on held-out authors (points), with its 95% range.")
+    with st.container(border=True, key="card_lv4"):
+        theme.show(theme.section("Held-out accuracy by label", right="50% = coin flip"), theme.rows([
+            {"q": v["name"],
+             "sub": f"{b['questions']} questions · CV {pts(b['cv'])} · TF-IDF {pts(v['tfidf']['test'])}",
+             "v": pts(b["test"]), "fill": (b["test"] - 0.5) / 0.25, "color": theme.BLUE}
+            for v in labels.values() for b in [v["sizes"][v["best_size"]]]]))
+        theme.show(theme.note(
+            f"Accuracy: for two posts by the same author whose label differs, how often the higher-scoring one is higher "
+            f"on that label. Each label's best set of at most 20 questions was searched on {d['labeled']['train_authors']} "
+            f"train authors from all {d['questions']['used']} questions, with the number of questions chosen by "
+            f"cross-validation (CV); held-out accuracy is measured once, on {d['labeled']['test_authors']} authors never "
+            "used to fit or choose anything. TF-IDF reads the post's words directly (ridge regression), fitted and tested "
+            "the same way. Bar: 50% to 75%."))
+        if st.toggle("Show the full table with 95% ranges", key="show_full_table"):
+            rows = []
+            for v in labels.values():
+                b, tf = v["sizes"][v["best_size"]], v["tfidf"]
+                rows.append({"label": v["name"], "questions": b["questions"], "CV accuracy": 100 * b["cv"],
+                             "held-out accuracy": 100 * b["test"],
+                             "95% range": f"{100 * b['test_ci95'][0]:.1f} – {100 * b['test_ci95'][1]:.1f}",
+                             "TF-IDF CV": 100 * tf["cv"], "TF-IDF held-out": 100 * tf["test"],
+                             "scorecard − TF-IDF": f"{100 * b['vs_tfidf']['mean']:+.1f} "
+                                                   f"({100 * b['vs_tfidf']['ci95'][0]:+.1f} to "
+                                                   f"{100 * b['vs_tfidf']['ci95'][1]:+.1f})"})
+            pct = st.column_config.NumberColumn(format="%.1f%%")
+            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True, column_config={
+                "CV accuracy": pct, "held-out accuracy": pct, "TF-IDF CV": pct, "TF-IDF held-out": pct,
+                "95% range": "held-out 95% range"})
+            st.caption("Scorecard − TF-IDF: paired difference on held-out authors (points), with its 95% range.")
 
-    st.markdown("#### Details")
-    keys = list(labels)
-    pick = st.selectbox("Label", keys, format_func=lambda k: labels[k]["name"])
-    v = labels[pick]
-    s = v["sizes"][v["best_size"]]
-    st.markdown(f"**{v['name']}**: {v['definition']}. **{s['questions']} questions** plus post length; held-out accuracy "
-                f"{s['test']:.1%} (CV {s['cv']:.1%}).")
-    rows = [{"question": words.get(i["id"], i["question"]) + (" (text check)" if i["id"].startswith("text.") else ""),
-             "weight": i["weight"], "effect": effect_text(i["weight"], v["binary"]),
-             "share of posts": i["train_share"]} for i in s["items"]]
-    lw = s["length_per_doubling"]
-    rows.append({"question": "Post length, not a question (per doubling of words, up to 120)", "weight": lw,
-                 "effect": effect_text(lw, v["binary"]), "share of posts": None})
-    w = pd.DataFrame(rows).sort_values("weight", ascending=False)
-    st.dataframe(w.style.format({"weight": "{:+.3f}", "share of posts": lambda x: "" if pd.isna(x) else f"{x:.0%}"})
-                 .map(lambda x: f"color: {'#2e7d32' if x > 0 else '#c62828'}", subset=["weight"]),
-                 hide_index=True, use_container_width=True, height=min(38 + 35 * len(w), 760))
-    st.caption(("Effect: change in the chance of a hit, from a clear no to a clear yes, for the same author."
-                if v["binary"] else
-                "Effect: the label multiplied by this from a clear no to a clear yes, for the same author (exp of the weight).")
-               + " Share of posts: train posts where the answer is yes (P ≥ 0.5).")
+    with st.container(border=True, key="card_lv5"):
+        pick = st.segmented_control("Label", list(labels), default="reactions",
+                                    format_func=lambda k: labels[k]["name"], key="sc_label") or "reactions"
+        v = labels[pick]
+        s = v["sizes"][v["best_size"]]
+        diff = s["vs_tfidf"]
+        theme.show(theme.hero(pts(s["test"]), "held-out accuracy", kicker=v["name"]),
+                   theme.chips(f"{s['questions']} questions + length", f"CV {pts(s['cv'])}",
+                               f"TF-IDF {pts(v['tfidf']['test'])}",
+                               f"{100 * diff['mean']:+.1f} pts vs TF-IDF ({100 * diff['ci95'][0]:+.1f} to "
+                               f"{100 * diff['ci95'][1]:+.1f})"),
+                   theme.note(f"{v['definition']}."))
+        short = short_names()
+        items = [(short.get(i["id"], i["question"]), i["weight"],
+                  f"{i['train_share']:.0%} of posts" + (" · text check" if i["id"].startswith("text.") else ""),
+                  words.get(i["id"], i["question"])) for i in s["items"]]
+        items.append(("Post length", s["length_per_doubling"], "per doubling of words, up to 120", "Number of words"))
+        top = max(abs(i[1]) for i in items)
+        make = lambda name, w, share, full, color: {"q": name, "sub": share, "v": effect_text(w, v["binary"]),  # noqa: E731
+                                                    "fill": abs(w) / top, "color": color, "title": full}
+        helps = [make(*i, theme.GREEN) for i in sorted(items, key=lambda t: -t[1]) if i[1] > 0]
+        hurts = [make(*i, theme.RED) for i in sorted(items, key=lambda t: t[1]) if i[1] < 0]
+        theme.show(theme.divider(), theme.section("Helps", len(helps), "Strongest first"), theme.rows(helps))
+        if hurts:
+            theme.show(theme.divider(), theme.section("Hurts", len(hurts)), theme.rows(hurts))
+        theme.show(theme.note(("Effect: change in the chance of a hit from a clear no to a clear yes, for the same author."
+                               if v["binary"] else
+                               "Effect: the label multiplied by this from a clear no to a clear yes, for the same author.")
+                              + " Share: train posts where the answer is yes."))

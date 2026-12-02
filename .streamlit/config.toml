@@ -1,0 +1,13 @@
+# Dark theme for the dashboard (app/theme.py adds the rest of the styling).
+[theme]
+base = "dark"
+primaryColor = "#3d9aff"
+backgroundColor = "#1c1d1f"
+secondaryBackgroundColor = "#232427"
+textColor = "#f2f3f4"
+borderColor = "#2e3033"
+font = "sans-serif"
+baseRadius = "10px"
+
+[client]
+toolbarMode = "minimal"

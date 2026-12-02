@@ -47,8 +47,8 @@ linkedin-analysis/
 │   ├── discover_features.py # writes data/processed/features/feature_bank.json
 │   ├── judge_features.py    # writes data/processed/judgments*/features.parquet
 │   └── train_models.py      # writes data/processed/models/
-├── app/dashboard.py         # Streamlit: evaluate a post (scorecard), scorecard weights, research findings, pipeline
-├── app/insights.py          # the "Scorecard" and "Research findings" tabs
+├── app/dashboard.py         # Streamlit: evaluate a post on six labels, one scorecard per label, pipeline
+├── app/labels_view.py       # the "Scorecard" and "Pipeline" tabs
 ├── research/                # auto-research: tests, scorecard, REPORT.md (see research/README.md)
 ├── tests/                   # pytest tests (uv run pytest)
 └── docs/
@@ -72,8 +72,10 @@ linkedin-analysis/
 | 7. Dashboard | done | `uv run streamlit run app/dashboard.py` | http://localhost:8501 |
 
 **What content works, with the evidence, and how the dashboard scores a draft: [research/REPORT.md](research/REPORT.md).**
-The dashboard's Evaluate tab uses the research scorecard: pick 5, 10, 20, 40 or all 64 questions (held-out accuracy 61.0%,
-61.9%, 60.9%, 61.4%, 61.6%; the 5 and 10 are the best combinations of common questions, in at least 10% of posts, searched on train; the theme model got 61.3%) and see each question's weight and its contribution to the post's score.
+The dashboard's Evaluate tab scores a draft on six labels at once (reactions, comments and reposts vs usual, comments
+and reposts per reaction, chance of a hit), each with its own scorecard of at most 20 questions searched on train authors.
+Jev answers the 49 questions any label uses (about $0.0003 per draft). Held-out accuracy per label and a TF-IDF baseline
+are on the Scorecard tab; details in [research/LABELS_REPORT.md](research/LABELS_REPORT.md).
 
 Theme-model results are in [docs/models.md](docs/models.md). The models use content
 features only. On all 165 held-out authors the theme model ranks same-author

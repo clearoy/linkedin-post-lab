@@ -280,3 +280,14 @@ uv run python research/multilabel.py combine
 ```
 
 Needs `data/processed/jev/jev_questions.csv` (`scripts/combine_jev.py`). No Jev calls.
+
+The dashboard's Scorecard tab uses a later search that lets every label choose its best set of at most 20 questions from
+all 188 (not only the questions that passed for that label and appear in 10% of posts), plus a TF-IDF baseline per label:
+
+```bash
+for l in reactions comments reposts comment_share repost_share hit; do
+  uv run python research/multilabel.py fitall $l; done
+uv run python research/multilabel.py tfidf
+uv run python research/multilabel.py dashboard   # writes research/results/dashboard_labels.json
+uv run python research/multilabel.py bundle      # writes data/processed/research/label_scorecards.json (Evaluate tab)
+```

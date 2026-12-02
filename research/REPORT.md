@@ -8,7 +8,7 @@
 
 **Deliverables.**
 - This report.
-- The dashboard (`uv run streamlit run app/dashboard.py`) with four tabs: **Evaluate a post** (choose a 5, 10, 20, 40 or full 64-question scorecard; see each question's weight and contribution), **Scorecard** (accuracy of each size and every weight), **Research findings** (the main results in a few tables), **Pipeline** (the steps from data to scorecard).
+- The dashboard (`uv run streamlit run app/dashboard.py`) with three tabs: **Evaluate a post** (scores a draft on all six labels at once: Jev answers the 49 questions any label uses; shows each label's expected value and every question's contribution to each label), **Scorecard** (one scorecard per label: reactions, comments, reposts, comments and reposts per reaction, hit; questions, CV and held-out accuracy vs a TF-IDF baseline, and each label's weights; see [LABELS_REPORT.md](LABELS_REPORT.md)), **Pipeline** (the raw dataset, the six labels and the full list of questions).
 - The first-pass write-up with every single-property table: [FINDINGS.md](FINDINGS.md).
 
 ---
@@ -91,7 +91,7 @@ Screening had to pass on its own author set before the confirmation authors were
 
 ## 3. What works: the drivers
 
-Every property that passed discovery on train authors was grouped by meaning into 14 drivers. Each driver below shows the strongest confirmed properties; all multipliers are reactions vs the same author's usual post. Every property's numbers can be searched in the dashboard's **Research findings** tab. The grouping is for this report only; the scorecard and the dashboard work question by question.
+Every property that passed discovery on train authors was grouped by meaning into 14 drivers. Each driver below shows the strongest confirmed properties; all multipliers are reactions vs the same author's usual post. Every property's numbers are in `results/effects_*.csv`. The grouping is for this report only; the scorecard and the dashboard work question by question.
 
 | Driver | Direction | Strongest confirmed properties (all authors · held-out authors) |
 |---|---|---|

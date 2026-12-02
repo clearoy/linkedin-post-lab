@@ -106,6 +106,10 @@ Put your API keys in `.env` (gitignored; template in `.env.example`):
 `DEEPSEEK_API_KEY` for discovery and `OPENROUTER_API_KEY` for the Jev judge.
 All LLM responses are cached in `data/processed/llm_cache/`, so re-runs are free.
 
+Every Jev answer in one table: `uv run python scripts/combine_jev.py` writes
+`data/processed/jev/jev_answers.parquet` (one row per post, one P(yes) column per question, empty
+where not asked) and `jev_questions.csv` (each question's wording and how many posts answered it).
+
 ```bash
 gcloud storage cp "gs://prototypes-498523-linkedin-post-model/2026-10-19/posts/*.parquet" data/raw/
 ```

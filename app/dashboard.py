@@ -198,14 +198,14 @@ def evaluate_tab() -> None:
                        theme.chips(percentile_text(r["hit"]["percentile"]),
                                    f"{hit / base:.1f}× a typical post" if base else ""),
                        theme.dots("A typical post", base, f"{base:.0%}"),
-                       theme.dots("Your post", hit, f"{hit:.0%}"))
-        with st.container(border=True, key="card_ev3"):
-            theme.show(theme.section("Every label", right="vs the author's usual post"), theme.rows([
-                {"q": SHORT[lab], "sub": unit_text(card) + percentile_text(r[lab]["percentile"]),
-                 "v": short_value(card, r[lab]["value"]),
-                 "fill": r[lab]["percentile"] / 100, "color": theme.GREEN if r[lab]["percentile"] >= 50 else theme.RED}
-                for lab, card in labels.items()]))
-            theme.show(theme.note("Bar: where the post ranks among past posts on that label (green: better than half)."))
+                       theme.dots("Your post", hit, f"{hit:.0%}"),
+                       theme.divider(),
+                       theme.section("Every other label", right="vs the author's usual post"), theme.rows([
+                           {"q": SHORT[lab], "sub": unit_text(card) + percentile_text(r[lab]["percentile"]),
+                            "v": short_value(card, r[lab]["value"]), "fill": r[lab]["percentile"] / 100,
+                            "color": theme.GREEN if r[lab]["percentile"] >= 50 else theme.RED}
+                           for lab, card in labels.items() if lab != "hit"]),
+                       theme.note("Bar: where the post ranks among past posts on that label (green: better than half)."))
         with st.container(border=True, key="card_ev4"):
             lab = st.segmented_control("What drives", list(labels), default="reactions",
                                        format_func=lambda k: SHORT[k], key="drives") or "reactions"

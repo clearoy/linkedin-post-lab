@@ -6,7 +6,6 @@ Run:
 Needs OPENROUTER_API_KEY in .env and data/derived/label_scorecards.json (scripts/run_labels.py bundle).
 """
 
-import math
 import sys
 from pathlib import Path
 
@@ -96,19 +95,6 @@ def short_value(card: dict, v: float) -> str:
 
 def unit_text(card: dict) -> str:
     return {"count": "vs usual · ", "ratio": "vs usual mix · ", "binary": "chance · "}[card["kind"]]
-
-
-def label_help(card: dict) -> str:
-    if card["kind"] == "binary":
-        what = (f"Chance the post gets at least 2× the author's usual reactions (typical post: "
-                f"{card['calibration']['base_rate']:.0%}).")
-    elif card["kind"] == "ratio":
-        what = "Compared with the author's usual ratio: above 1× means relatively more of it for each reaction."
-    else:
-        what = (f"Expected compared with the author's usual post (a typical post: {math.exp(card['calibration']['a']):.2f}×, "
-                "because usual is a median and the smoothing lifts small counts).")
-    return (f"{what} Uses {card['questions']} questions plus length; held-out accuracy {card['test_accuracy']:.1%} "
-            "(for two posts by the same author, how often the higher score was higher; 50% = coin flip).")
 
 
 def percentile_text(p: int) -> str:
@@ -224,8 +210,7 @@ def evaluate_tab() -> None:
             lab = st.segmented_control("What drives", list(labels), default="reactions",
                                        format_func=lambda k: SHORT[k], key="drives") or "reactions"
             helps, hurts = contribution_rows(r, values[0], words, lab)
-            card = labels[lab]
-            theme.show(theme.note(label_help(card)))
+            theme.show(theme.note("contribution = weight × (Jev's answer − the average post's answer)"))
             theme.show(theme.section("Helps", len(helps), "Strongest first"), theme.rows(helps) if helps else
                        theme.note("Nothing in this post raises this label."))
             theme.show(theme.divider(), theme.section("Hurts", len(hurts)), theme.rows(hurts) if hurts else

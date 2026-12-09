@@ -74,6 +74,7 @@ uv run python scripts/build_splits.py      # train / held-out authors, 5 folds
 uv run python scripts/run_labels.py effects
 uv run python scripts/run_labels.py search all    # 15-30 minutes a label
 uv run python scripts/run_labels.py tfidf
+uv run python scripts/run_labels.py keywords   # TF-IDF on 10-50 keywords, about 30 minutes
 uv run python scripts/run_labels.py dashboard
 uv run python scripts/run_labels.py bundle
 uv run streamlit run app/dashboard.py      # http://localhost:8501

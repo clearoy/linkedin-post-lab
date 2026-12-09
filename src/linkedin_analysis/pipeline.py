@@ -22,6 +22,7 @@ Steps
   search     per label: best 5, 10, 15, 20 questions from all 188 (each with the sign of its train effect) by
              greedy forward selection + swaps on out-of-fold pairwise accuracy; ridge strength by CV for each set
   tfidf      TF-IDF words + ridge baseline per label, fitted and tested the same way
+  keywords   the same TF-IDF limited to 10, 20 or 50 keywords (most frequent, or most predictive per label)
   dashboard  results/dashboard.json: the chosen size per label (smallest within 0.1 point of the best CV),
              held-out accuracy with 95% range, the TF-IDF comparison, and dataset statistics
   bundle     data/derived/label_scorecards.json: what the dashboard needs to score a draft
@@ -254,6 +255,64 @@ def tfidf() -> None:
                     "test_ci95": bootstrap_ci(per)["ci95"], "test_score": [round(float(v), 5) for v in pred]}
         print(f"{lab}: alpha {alpha:.1f}  cv {cv.mean():.4f}  test {per.mean():.4f} {out[lab]['test_ci95']}", flush=True)
     (RESULTS / "tfidf.json").write_text(json.dumps(out))
+
+
+KEYWORD_SIZES = [10, 20, 50]
+
+
+def _tfidf_vec(**kw):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    return TfidfVectorizer(ngram_range=(1, 2), min_df=3, sublinear_tf=True, **kw)
+
+
+def _ridge_cv(X, y, folds):
+    from sklearn.linear_model import Ridge, RidgeCV
+    a = RidgeCV(alphas=np.logspace(-1, 4, 16), cv=cv_splits(folds)).fit(X, y).alpha_
+    return Ridge(alpha=a).fit(X, y)
+
+
+def _keyword_predict(texts_fit, y_fit, folds_fit, texts_new, k, how):
+    """TF-IDF on at most k keywords, chosen on texts_fit only. frequent: the k most frequent terms; selected: the k
+    terms with the largest |weight| in a full TF-IDF ridge. Returns predictions for texts_new and {keyword: weight}."""
+    if how == "frequent":
+        v = _tfidf_vec(max_features=k)
+    else:
+        full = _tfidf_vec(max_features=50000)
+        m = _ridge_cv(full.fit_transform(texts_fit), y_fit, folds_fit)
+        names = full.get_feature_names_out()
+        v = _tfidf_vec(vocabulary=[names[i] for i in np.argsort(-np.abs(m.coef_))[:k]])
+    X = v.fit_transform(texts_fit)
+    m = _ridge_cv(X, y_fit, folds_fit)
+    return m.predict(v.transform(texts_new)), dict(zip(v.get_feature_names_out(), m.coef_.round(4)))
+
+
+def tfidf_keywords() -> None:
+    """TF-IDF with at most 50 keywords per label, same setting as tfidf() otherwise: 10, 20, 50 keywords, the most
+    frequent or the most predictive (chosen inside each CV fold, and on all train authors for the held-out score)."""
+    df, _ = prepare()
+    tr, te = split(df)
+    au, at, folds = tr["author"].to_numpy(), te["author"].to_numpy(), tr["fold"].to_numpy()
+    full = json.loads((RESULTS / "tfidf.json").read_text())
+    out = {}
+    for lab in LABELS:
+        y = demean(tr[lab].to_numpy(), au)
+        pairs = Pairs(tr[lab].to_numpy(), au)
+        full_per = pairwise_by_author(te[lab].to_numpy(), np.array(full[lab]["test_score"]), at)
+        out[lab] = {}
+        for how in ("frequent", "selected"):
+            for k in KEYWORD_SIZES:
+                oof = np.zeros(len(y))
+                for a, b in cv_splits(folds):
+                    oof[b], _ = _keyword_predict(tr["body"].iloc[a], y[a], folds[a], tr["body"].iloc[b], k, how)
+                pred, words = _keyword_predict(tr["body"], y, folds, te["body"], k, how)
+                per = pairwise_by_author(te[lab].to_numpy(), pred, at)
+                out[lab][f"{how}_{k}"] = {
+                    "cv": round(float(pairs.per_author(oof).mean()), 4), "test": round(float(per.mean()), 4),
+                    "test_ci95": bootstrap_ci(per)["ci95"], "vs_full_tfidf": bootstrap_ci(per, full_per),
+                    "keywords": sorted(([w, float(c)] for w, c in words.items()), key=lambda t: -abs(t[1]))}
+                print(f"{lab} {how} {k}: cv {out[lab][f'{how}_{k}']['cv']} held-out {out[lab][f'{how}_{k}']['test']}",
+                      flush=True)
+        (RESULTS / "tfidf_keywords.json").write_text(json.dumps(out, indent=1))
 
 
 # ------------------------------------------------------------------ dashboard statistics

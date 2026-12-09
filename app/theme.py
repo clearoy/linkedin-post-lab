@@ -97,6 +97,14 @@ details {{ background: {CARD}; border: 1px solid {BORDER} !important; border-rad
 .tl-stat .n {{ font-size: 24px; font-weight: 600; color: {TEXT}; }}
 .tl-stat .c {{ font-size: 12.5px; color: {SECONDARY}; margin-top: 2px; }}
 .tl-divider {{ border-top: 1px solid {BORDER}; margin: 14px -1rem; }}
+.tl-chip.up {{ background: rgba(60, 187, 114, 0.14); color: {GREEN}; }}
+.tl-chip.down {{ background: rgba(180, 82, 79, 0.18); color: #d98b88; }}
+.tl-table {{ width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }}
+.tl-table th {{ color: {MUTED}; font-weight: 500; text-align: right; padding: 6px 8px; border-bottom: 1px solid {BORDER}; }}
+.tl-table td {{ color: {SECONDARY}; text-align: right; padding: 8px; border-bottom: 1px solid {BORDER}; }}
+.tl-table th:first-child, .tl-table td:first-child {{ text-align: left; color: {TEXT}; }}
+.tl-table td.best {{ color: {TEXT}; font-weight: 600; }}
+.tl-scroll {{ overflow-x: auto; }}
 .tl-note {{ color: {MUTED}; font-size: 12.5px; line-height: 1.5; }}
 </style>
 """
@@ -161,6 +169,19 @@ def rows(items: list[dict]) -> str:
 def stats(items: list[tuple[str, str]]) -> str:
     return '<div class="tl-stats">' + "".join(
         f'<div class="tl-stat"><div class="n">{esc(n)}</div><div class="c">{esc(c)}</div></div>' for n, c in items) + "</div>"
+
+
+def colored_chips(items: list[tuple[str, str]]) -> str:
+    """Chips with a tone: [(text, "up" | "down" | "")]."""
+    return "".join(f'<span class="tl-chip {tone}">{esc(t)}</span>' for t, tone in items)
+
+
+def table(headers: list[str], rows: list[list[str]], best_col: int | None = None) -> str:
+    """A small HTML table; the first column is the row name, best_col is shown in bold."""
+    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f'<td class="{"best" if j == best_col else ""}">{esc(c)}</td>' for j, c in enumerate(r))
+                   + "</tr>" for r in rows)
+    return f'<div class="tl-scroll"><table class="tl-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
 def note(text: str) -> str:

@@ -277,6 +277,7 @@ No Jev calls. Needs `data/raw/`, `data/jev/` and `data/derived/{labels,splits}.p
 uv run python scripts/run_labels.py effects        # section 2                     -> results/effects.csv
 uv run python scripts/run_labels.py search all     # section 3 (15-30 min a label)  -> results/search_<label>.json
 uv run python scripts/run_labels.py tfidf          # TF-IDF baseline               -> results/tfidf.json
+uv run python scripts/run_labels.py keywords       # TF-IDF on 10-50 keywords      -> results/tfidf_keywords.json
 uv run python scripts/run_labels.py dashboard      # section 3 table, correlations -> results/dashboard.json
 uv run python scripts/run_labels.py bundle         # Evaluate tab                  -> data/derived/label_scorecards.json
 ```

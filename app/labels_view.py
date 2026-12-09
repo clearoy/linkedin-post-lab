@@ -15,6 +15,7 @@ from linkedin_analysis.paths import JEV_QUESTIONS as QUESTIONS
 from linkedin_analysis.paths import RESULTS
 
 DATA = RESULTS / "dashboard.json"
+KEYWORDS = RESULTS / "tfidf_keywords.json"
 
 TEXT_CHECKS = {  # counted from the text with simple rules, no Jev (src/linkedin_analysis/textchecks.py)
     "text.under_80_words": "Is the post under 80 words?",
@@ -42,6 +43,16 @@ def _load(mtime_data: float, mtime_q: float) -> tuple[dict | None, pd.DataFrame 
     d = json.loads(DATA.read_text()) if DATA.exists() else None
     q = pd.read_csv(QUESTIONS) if QUESTIONS.exists() else None
     return d, q
+
+
+@st.cache_data
+def _keywords(mtime: float) -> dict | None:
+    return json.loads(KEYWORDS.read_text()) if KEYWORDS.exists() else None
+
+
+def keywords() -> dict | None:
+    """TF-IDF on 10-50 keywords per label (scripts/run_labels.py keywords)."""
+    return _keywords(KEYWORDS.stat().st_mtime if KEYWORDS.exists() else 0.0)
 
 
 def load() -> tuple[dict | None, pd.DataFrame | None]:
@@ -202,6 +213,22 @@ def scorecard_tab() -> None:
                 "95% range": "held-out 95% range"})
             st.caption("Scorecard − TF-IDF: paired difference on held-out authors (points), with its 95% range.")
 
+    kw = keywords()
+    if kw:
+        with st.container(border=True, key="card_lv6"):
+            theme.show(theme.section("Questions vs keywords", right="held-out accuracy"), theme.table(
+                ["Label", "Your scorecard", "Full TF-IDF", "Frequent 10 · 20 · 50", "Predictive 10 · 20 · 50"],
+                [[v["name"], f"{pts(v['sizes'][v['best_size']]['test'])} ({v['sizes'][v['best_size']]['questions']} q)",
+                  pts(v["tfidf"]["test"]),
+                  " · ".join(f"{100 * kw[k][f'frequent_{n}']['test']:.1f}" for n in (10, 20, 50)),
+                  " · ".join(f"{100 * kw[k][f'selected_{n}']['test']:.1f}" for n in (10, 20, 50))]
+                 for k, v in labels.items() if k in kw], best_col=1),
+                theme.note("TF-IDF limited to 10, 20 or 50 keywords, everything else as the full TF-IDF (word pairs, "
+                           "ridge, author-fold CV, one held-out score). Frequent: the most common terms. Predictive: "
+                           "the terms with the largest weights in the full TF-IDF, chosen on train authors only. Fewer "
+                           "keywords lose 1–9 points against the full TF-IDF, and your 7–18 questions beat every "
+                           "50-keyword version by 3–6 points."))
+
     with st.container(border=True, key="card_lv5"):
         pick = st.segmented_control("Label", list(labels), default="reactions",
                                     format_func=lambda k: labels[k]["name"], key="sc_label") or "reactions"
@@ -231,3 +258,10 @@ def scorecard_tab() -> None:
                                if v["binary"] else
                                "Effect: the label multiplied by this from a clear no to a clear yes, for the same author.")
                               + " Share: train posts where the answer is yes."))
+        if kw and pick in kw:
+            words20 = kw[pick]["selected_20"]["keywords"]
+            theme.show(theme.divider(), theme.section("Keywords", 20, "TF-IDF, 20 most predictive"),
+                       theme.colored_chips([(w, "up" if c > 0 else "down") for w, c in words20]),
+                       theme.note("Green: words that go with a higher value for the same author; red: lower. Names "
+                                  "and one-off words show the keyword model memorising particular authors, which is "
+                                  "why it does worse on held-out authors."))

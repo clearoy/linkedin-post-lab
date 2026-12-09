@@ -5,10 +5,11 @@ Usage:
     uv run python scripts/run_labels.py search LABEL ...   # best <= 20 questions per label    -> results/search_<label>.json
     uv run python scripts/run_labels.py search all         # every label, one after another (a search takes 15-30 min)
     uv run python scripts/run_labels.py tfidf              # TF-IDF baseline per label         -> results/tfidf.json
+    uv run python scripts/run_labels.py keywords           # TF-IDF on 10-50 keywords (~30 min) -> results/tfidf_keywords.json
     uv run python scripts/run_labels.py dashboard          # what the dashboard tabs show      -> results/dashboard.json
     uv run python scripts/run_labels.py bundle             # scoring a draft                   -> data/derived/label_scorecards.json
 
-Order: effects, search, tfidf, dashboard, bundle. Needs data/raw, data/jev and data/derived/{labels,splits}.parquet
+Order: effects, search, tfidf, keywords, dashboard, bundle. Needs data/raw, data/jev and data/derived/{labels,splits}.parquet
 (scripts/build_labels.py, scripts/build_splits.py).
 """
 
@@ -37,6 +38,8 @@ def main() -> None:
             pipeline.search(lab)
     elif cmd == "tfidf":
         pipeline.tfidf()
+    elif cmd == "keywords":
+        pipeline.tfidf_keywords()
     elif cmd == "dashboard":
         pipeline.dashboard_data()
     elif cmd == "bundle":
